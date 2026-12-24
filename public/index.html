@@ -276,12 +276,14 @@
         background: Canvas;
         padding: 1rem;
         z-index: 40;
+        overflow-y: auto;
       }
       .overlay.transparent { background: rgba(0, 0, 0, 0.45); }
       .overlay.hidden { display: none; }
       .join-card {
         width: 100%;
         max-width: 340px;
+        margin: auto;
         border: 1px solid var(--border);
         border-radius: 12px;
         padding: 1.25rem;
@@ -301,20 +303,32 @@
         gap: 0.25rem;
         font-size: 0.82rem;
       }
-      .style-field label {
+      .style-field label,
+      .style-label {
         display: flex;
         justify-content: space-between;
         gap: 0.5rem;
         opacity: 0.85;
       }
-      input[type="color"] {
+      .swatches {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 0.45rem;
+      }
+      .swatch {
         width: 100%;
-        height: 38px;
-        padding: 2px;
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        background: transparent;
+        aspect-ratio: 1;
+        padding: 0;
+        border-radius: 50%;
+        border: 2px solid var(--border);
         cursor: pointer;
+        transition: transform 0.1s ease;
+      }
+      .swatch:hover { transform: scale(1.08); }
+      .swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .swatch.selected {
+        box-shadow: 0 0 0 2px Canvas, 0 0 0 4px var(--accent);
+        transform: scale(1.06);
       }
       input[type="range"] {
         width: 100%;
@@ -442,12 +456,12 @@
           <h2 id="styleTitle">Aparência das mensagens</h2>
           <p>Escolha como as suas mensagens aparecem para todos na sala.</p>
           <div class="style-field">
-            <label for="styleColor">Cor do texto</label>
-            <input type="color" id="styleColor" />
+            <span class="style-label" id="styleColorLabel">Cor do texto</span>
+            <div class="swatches" id="styleColor" role="radiogroup" aria-labelledby="styleColorLabel"></div>
           </div>
           <div class="style-field">
-            <label for="styleBg">Cor do fundo</label>
-            <input type="color" id="styleBg" />
+            <span class="style-label" id="styleBgLabel">Cor do fundo</span>
+            <div class="swatches" id="styleBg" role="radiogroup" aria-labelledby="styleBgLabel"></div>
           </div>
           <div class="style-field">
             <label for="styleSize">Tamanho da fonte <span id="styleSizeValue">13</span>px</label>
@@ -530,6 +544,32 @@
       };
       const DEFAULT_STYLE = { color: '#ffffff', bg: '#1f6feb', size: 13, font: 'default' };
       const COLOR_RE = /^#[0-9a-f]{6}$/i;
+      const TEXT_COLORS = ['#ffffff', '#f1f3f5', '#ffd43b', '#ffa94d', '#ff6b6b', '#f783ac', '#9775fa', '#4dabf7', '#38d9a9', '#69db7c', '#adb5bd', '#111111'];
+      const BG_COLORS = ['#1f6feb', '#0b7285', '#2b8a3e', '#e03131', '#9c36b5', '#c2255c', '#f08c00', '#3b5bdb', '#495057', '#212529', '#f1f3f5', '#ffffff'];
+
+      function buildSwatches(container, colors) {
+        container.replaceChildren();
+        for (const color of colors) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'swatch';
+          btn.dataset.color = color;
+          btn.style.background = color;
+          btn.title = color;
+          btn.setAttribute('role', 'radio');
+          btn.setAttribute('aria-label', `Cor ${color}`);
+          btn.setAttribute('aria-checked', 'false');
+          container.appendChild(btn);
+        }
+      }
+
+      function markSwatch(container, color) {
+        for (const btn of container.querySelectorAll('.swatch')) {
+          const active = btn.dataset.color.toLowerCase() === String(color).toLowerCase();
+          btn.classList.toggle('selected', active);
+          btn.setAttribute('aria-checked', String(active));
+        }
+      }
 
       function clampSize(value) {
         const n = Number(value);
@@ -548,11 +588,16 @@
       }
 
       let myStyle = (() => {
+        let style;
         try {
-          return sanitizeStyle(JSON.parse(localStorage.getItem('hall-chat-style') || 'null'));
+          style = sanitizeStyle(JSON.parse(localStorage.getItem('hall-chat-style') || 'null'));
         } catch {
-          return { ...DEFAULT_STYLE };
+          style = { ...DEFAULT_STYLE };
         }
+        // Garante que a seleção inicial exista nas paletas de swatches.
+        if (!TEXT_COLORS.includes(style.color)) style.color = DEFAULT_STYLE.color;
+        if (!BG_COLORS.includes(style.bg)) style.bg = DEFAULT_STYLE.bg;
+        return style;
       })();
 
       function saveStyle() {
@@ -572,8 +617,8 @@
       }
 
       function syncStyleControls() {
-        el.styleColor.value = myStyle.color;
-        el.styleBg.value = myStyle.bg;
+        markSwatch(el.styleColor, myStyle.color);
+        markSwatch(el.styleBg, myStyle.bg);
         el.styleSize.value = String(myStyle.size);
         el.styleSizeValue.textContent = String(myStyle.size);
         el.styleFont.value = myStyle.font;
@@ -592,12 +637,20 @@
 
       function updateStyleFromControls() {
         myStyle = sanitizeStyle({
-          color: el.styleColor.value,
-          bg: el.styleBg.value,
+          ...myStyle,
           size: el.styleSize.value,
           font: el.styleFont.value,
         });
         el.styleSizeValue.textContent = String(myStyle.size);
+        applyMessageStyle(el.stylePreview, myStyle);
+        saveStyle();
+      }
+
+      function pickSwatch(container, field, event) {
+        const btn = event.target.closest('.swatch');
+        if (!btn) return;
+        myStyle = sanitizeStyle({ ...myStyle, [field]: btn.dataset.color });
+        markSwatch(container, btn.dataset.color);
         applyMessageStyle(el.stylePreview, myStyle);
         saveStyle();
       }
@@ -920,6 +973,11 @@
 
       el.btnLeave.addEventListener('click', leave);
 
+      function shouldDismissKeyboard() {
+        // Mobile/tablet (toque) ou layout mobile: fecha o teclado virtual após enviar.
+        return window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 720;
+      }
+
       function sendMessage() {
         const text = el.text.value.trim();
         if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
@@ -937,7 +995,11 @@
           style: { ...myStyle },
         });
         pendingMessages.set(clientMsgId, div);
-        el.text.focus();
+        if (shouldDismissKeyboard()) {
+          el.text.blur();
+        } else {
+          el.text.focus();
+        }
       }
 
       el.btnStyle.addEventListener('click', openStyle);
@@ -945,6 +1007,8 @@
         event.preventDefault();
         closeStyle();
       });
+      el.styleColor.addEventListener('click', (event) => pickSwatch(el.styleColor, 'color', event));
+      el.styleBg.addEventListener('click', (event) => pickSwatch(el.styleBg, 'bg', event));
       el.styleForm.addEventListener('input', updateStyleFromControls);
       el.styleForm.addEventListener('change', updateStyleFromControls);
       el.btnStyleReset.addEventListener('click', () => {
@@ -968,6 +1032,9 @@
         if (!el.styleOverlay.classList.contains('hidden')) closeStyle();
       });
 
+      buildSwatches(el.styleColor, TEXT_COLORS);
+      buildSwatches(el.styleBg, BG_COLORS);
+      syncStyleControls();
       renderUsers([]);
       setStatus('off', 'Desconectado');
       // Entra automaticamente: usa o nome salvo (de uma alteração anterior) ou gera um aleatório.
