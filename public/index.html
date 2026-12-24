@@ -2,8 +2,8 @@
 <html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Hall Chat</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Radio Peão Chat</title>
     <style>
       :root {
         color-scheme: light dark;
@@ -15,35 +15,47 @@
         --err: #cf222e;
       }
       * { box-sizing: border-box; }
-      html, body { height: 100%; margin: 0; }
+      html, body { height: 100%; }
+      html { overflow: hidden; }
       body {
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
         font-family: system-ui, -apple-system, sans-serif;
-        display: flex;
-        justify-content: center;
-        padding: 1rem;
+        background: Canvas;
+        color: CanvasText;
       }
+
       .app {
+        position: relative;
         width: 100%;
-        max-width: 760px;
-        height: calc(100vh - 2rem);
+        height: 100vh;
+        height: 100dvh;
         display: flex;
-        flex-direction: column;
-        border: 1px solid var(--border);
-        border-radius: 12px;
+        flex-direction: row;
         overflow: hidden;
         background: Canvas;
       }
+
+      /* ---------- Barra lateral (pessoas) ---------- */
       .sidebar {
-        width: 180px;
+        width: 220px;
         flex: 0 0 auto;
-        border-right: 1px solid var(--border);
-        background: var(--bg-soft);
         display: flex;
         flex-direction: column;
         min-height: 0;
+        border-right: 1px solid var(--border);
+        background: Canvas;
+      }
+      .sidebar-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.4rem;
+        padding: 0.7rem 0.75rem 0.45rem;
+        flex: 0 0 auto;
       }
       .sidebar-title {
-        padding: 0.7rem 0.75rem 0.45rem;
         font-size: 0.75rem;
         font-weight: 700;
         text-transform: uppercase;
@@ -55,7 +67,10 @@
         list-style: none;
         margin: 0;
         padding: 0 0.4rem 0.5rem;
+        flex: 1 1 auto;
+        min-height: 0;
         overflow-y: auto;
+        overscroll-behavior: contain;
         display: flex;
         flex-direction: column;
         gap: 0.15rem;
@@ -75,11 +90,11 @@
         gap: 0.35rem;
         font-size: 0.88rem;
         overflow: hidden;
-        text-overflow: ellipsis;
         white-space: nowrap;
+        cursor: pointer;
       }
-      .user-btn:hover { background: var(--bg-soft); filter: none; outline: 1px solid var(--border); }
-      .user-btn:focus-visible { outline: 2px solid var(--accent); }
+      .user-btn:hover { background: var(--accent); color: #fff; }
+      .user-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
       .user-btn.me { font-weight: 700; }
       .user-btn .avatar {
         width: 20px;
@@ -95,47 +110,89 @@
         flex: 0 0 auto;
       }
       .user-btn .uname { overflow: hidden; text-overflow: ellipsis; }
+
+      .backdrop {
+        display: none;
+      }
+
+      /* ---------- Área principal ---------- */
       .main {
-        flex: 1;
+        flex: 1 1 auto;
         min-width: 0;
+        min-height: 0;
         display: flex;
         flex-direction: column;
-        min-height: 0;
+        overflow: hidden;
       }
       header {
+        flex: 0 0 auto;
         display: flex;
         align-items: center;
-        gap: 0.6rem;
-        padding: 0.65rem 0.9rem;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        padding: 0.6rem 0.9rem;
         border-bottom: 1px solid var(--border);
         background: var(--bg-soft);
       }
-      header h1 { font-size: 1.05rem; margin: 0; }
+      header h1 {
+        font-size: 1.05rem;
+        margin: 0;
+        white-space: nowrap;
+        letter-spacing: -0.01em;
+      }
+      .header-right {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+      }
       .status {
         display: inline-flex;
         align-items: center;
         gap: 0.35rem;
         font-size: 0.8rem;
-        margin-left: auto;
       }
-      .dot { width: 9px; height: 9px; border-radius: 50%; background: #888; }
+      .dot { width: 9px; height: 9px; border-radius: 50%; background: #888; flex: 0 0 auto; }
       .dot.on { background: var(--ok); }
       .dot.connecting { background: var(--warn); }
       .dot.off { background: var(--err); }
       .who {
         font-size: 0.8rem;
-        opacity: 0.8;
         border: 1px solid var(--border);
         border-radius: 999px;
         padding: 0.15rem 0.55rem;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-        max-width: 180px;
+        max-width: 160px;
       }
+      .btn-sm { font-size: 0.78rem; padding: 0.3rem 0.6rem; }
+      .icon-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 34px;
+        height: 34px;
+        padding: 0;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: transparent;
+        color: inherit;
+        font-size: 1.1rem;
+        line-height: 1;
+        cursor: pointer;
+        flex: 0 0 auto;
+      }
+      .only-mobile { display: none !important; }
+
+      /* ---------- Mensagens (única região de rolagem do chat) ---------- */
       #messages {
-        flex: 1;
+        flex: 1 1 auto;
+        min-height: 0;
         overflow-y: auto;
+        overscroll-behavior: contain;
         padding: 0.9rem;
         display: flex;
         flex-direction: column;
@@ -154,6 +211,7 @@
         background: var(--bg-soft);
         word-break: break-word;
         white-space: pre-wrap;
+        flex: 0 0 auto;
       }
       .msg.mine {
         align-self: flex-end;
@@ -174,11 +232,16 @@
         font-size: 0.75rem;
         opacity: 0.65;
         font-style: italic;
+        flex: 0 0 auto;
       }
+
+      /* ---------- Rodapé fixo (input + enviar) ---------- */
       footer {
+        flex: 0 0 auto;
         display: flex;
         gap: 0.5rem;
-        padding: 0.65rem;
+        padding: 0.65rem 0.9rem;
+        padding-bottom: calc(0.65rem + env(safe-area-inset-bottom, 0px));
         border-top: 1px solid var(--border);
         background: var(--bg-soft);
       }
@@ -190,7 +253,7 @@
         background: transparent;
         color: inherit;
       }
-      input[type="text"] { flex: 1; min-width: 0; }
+      input[type="text"] { flex: 1; min-width: 0; font-size: 1rem; }
       input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
       button {
         cursor: pointer;
@@ -201,16 +264,20 @@
       }
       button:disabled { opacity: 0.5; cursor: not-allowed; }
       button.secondary { background: var(--bg-soft); color: inherit; border-color: var(--border); font-weight: 400; }
+      button.icon-btn, .sidebar .icon-btn { background: transparent; color: inherit; font-weight: 400; }
+
+      /* ---------- Overlays (entrar / alterar nome) ---------- */
       .overlay {
-        position: absolute;
+        position: fixed;
         inset: 0;
         display: flex;
         align-items: center;
         justify-content: center;
         background: Canvas;
         padding: 1rem;
-        z-index: 1;
+        z-index: 40;
       }
+      .overlay.transparent { background: rgba(0, 0, 0, 0.45); }
       .overlay.hidden { display: none; }
       .join-card {
         width: 100%;
@@ -225,31 +292,72 @@
       }
       .join-card h2 { margin: 0; font-size: 1.1rem; }
       .join-card p { margin: 0; font-size: 0.82rem; opacity: 0.7; }
-      .app { position: relative; flex-direction: row; }
-      @media (max-width: 560px) {
-        .sidebar { width: 120px; }
-        .sidebar-title { font-size: 0.68rem; padding: 0.55rem 0.5rem 0.35rem; }
-        body { padding: 0.5rem; }
-        .app { height: calc(100vh - 1rem); }
+      .form-actions { display: flex; gap: 0.5rem; justify-content: flex-end; }
+
+      /* ---------- Mobile: sidebar off-canvas ---------- */
+      @media (max-width: 720px) {
+        .only-mobile { display: inline-flex !important; align-items: center; justify-content: center; }
+        header { padding: 0.5rem 0.6rem; gap: 0.4rem; }
+        header h1 { font-size: 0.95rem; }
+        footer { padding-left: 0.6rem; padding-right: 0.6rem; }
+        #messages { padding: 0.7rem 0.6rem; }
+
+        .sidebar {
+          position: fixed;
+          top: 0;
+          left: 0;
+          bottom: 0;
+          width: min(280px, 82vw);
+          z-index: 30;
+          transform: translateX(-105%);
+          transition: transform 0.2s ease;
+          box-shadow: 0 0 24px rgba(0, 0, 0, 0.25);
+          padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+        .app.sidebar-open .sidebar { transform: translateX(0); }
+        .backdrop {
+          display: block;
+          position: fixed;
+          inset: 0;
+          z-index: 25;
+          background: rgba(0, 0, 0, 0.45);
+          opacity: 0;
+          pointer-events: none;
+          transition: opacity 0.2s ease;
+        }
+        .app.sidebar-open .backdrop { opacity: 1; pointer-events: auto; }
+      }
+      @media (max-width: 420px) {
+        #statusText { display: none; }
+        .who { max-width: 90px; }
       }
     </style>
   </head>
   <body>
-    <div class="app">
-      <aside class="sidebar" aria-label="Pessoas na sala">
-        <div class="sidebar-title">Na sala (<span id="onlineCount">0</span>)</div>
+    <div class="app" id="app">
+      <div class="backdrop" id="backdrop" aria-hidden="true"></div>
+
+      <aside class="sidebar" id="sidebar" aria-label="Pessoas na sala">
+        <div class="sidebar-head">
+          <span class="sidebar-title">Na sala (<span id="onlineCount">0</span>)</span>
+          <button id="btnCloseSidebar" class="icon-btn only-mobile" type="button" aria-label="Fechar lista de pessoas">✕</button>
+        </div>
         <ul id="users" class="users"></ul>
       </aside>
 
       <div class="main">
         <header>
-          <h1>Hall Chat</h1>
-          <span class="who" id="who" hidden></span>
-          <span class="status">
-            <span class="dot" id="dot" aria-hidden="true"></span>
-            <span id="statusText">Desconectado</span>
-          </span>
-          <button id="btnLeave" class="secondary" hidden>Sair</button>
+          <button id="btnToggleSidebar" class="icon-btn only-mobile" type="button" aria-label="Abrir lista de pessoas" aria-controls="sidebar" aria-expanded="false">☰</button>
+          <h1>Radio Peão Chat</h1>
+          <div class="header-right">
+            <span class="who" id="who" hidden></span>
+            <button id="btnRename" class="secondary btn-sm" type="button" hidden>Alterar nome</button>
+            <span class="status" id="statusWrap">
+              <span class="dot" id="dot" aria-hidden="true"></span>
+              <span id="statusText">Desconectado</span>
+            </span>
+            <button id="btnLeave" class="secondary btn-sm" type="button" hidden>Sair</button>
+          </div>
         </header>
 
         <div id="messages" aria-live="polite">
@@ -258,7 +366,7 @@
 
         <footer>
           <input id="text" type="text" placeholder="Digite sua mensagem..." autocomplete="off" maxlength="2000" disabled />
-          <button id="btnSend" disabled>Enviar</button>
+          <button id="btnSend" type="button" disabled>Enviar</button>
         </footer>
       </div>
 
@@ -270,23 +378,46 @@
           <button type="submit">Entrar</button>
         </form>
       </div>
+
+      <div class="overlay transparent hidden" id="nameOverlay" role="dialog" aria-modal="true" aria-labelledby="nameOverlayTitle">
+        <form class="join-card" id="renameForm">
+          <h2 id="nameOverlayTitle">Alterar nome</h2>
+          <p>Seu novo nome aparecerá para todos na sala.</p>
+          <input id="renameInput" type="text" placeholder="Novo nome" maxlength="24" autocomplete="nickname" required />
+          <div class="form-actions">
+            <button type="button" class="secondary" id="btnCancelRename">Cancelar</button>
+            <button type="submit">Salvar</button>
+          </div>
+        </form>
+      </div>
     </div>
 
     <script>
       const el = {
+        app: document.getElementById('app'),
+        backdrop: document.getElementById('backdrop'),
+        sidebar: document.getElementById('sidebar'),
+        btnToggleSidebar: document.getElementById('btnToggleSidebar'),
+        btnCloseSidebar: document.getElementById('btnCloseSidebar'),
+        users: document.getElementById('users'),
+        onlineCount: document.getElementById('onlineCount'),
         messages: document.getElementById('messages'),
         empty: document.getElementById('empty'),
         overlay: document.getElementById('overlay'),
         joinForm: document.getElementById('joinForm'),
         name: document.getElementById('name'),
         who: document.getElementById('who'),
+        btnRename: document.getElementById('btnRename'),
+        btnLeave: document.getElementById('btnLeave'),
+        statusWrap: document.getElementById('statusWrap'),
         dot: document.getElementById('dot'),
         statusText: document.getElementById('statusText'),
-        onlineCount: document.getElementById('onlineCount'),
-        users: document.getElementById('users'),
-        btnLeave: document.getElementById('btnLeave'),
         text: document.getElementById('text'),
         btnSend: document.getElementById('btnSend'),
+        nameOverlay: document.getElementById('nameOverlay'),
+        renameForm: document.getElementById('renameForm'),
+        renameInput: document.getElementById('renameInput'),
+        btnCancelRename: document.getElementById('btnCancelRename'),
       };
 
       const WS_URL =
@@ -302,12 +433,19 @@
       let joined = false;
       const pendingMessages = new Map();
 
+      // ---------- UI helpers ----------
       function setStatus(state, text) {
         el.dot.className = `dot ${state}`;
         el.statusText.textContent = text;
+        el.statusWrap.title = text;
         const open = ws && ws.readyState === WebSocket.OPEN;
         el.text.disabled = !open;
         el.btnSend.disabled = !open;
+      }
+
+      function setSidebar(open) {
+        el.app.classList.toggle('sidebar-open', open);
+        el.btnToggleSidebar.setAttribute('aria-expanded', String(open));
       }
 
       function scrollToBottom(force = false) {
@@ -417,9 +555,18 @@
 
       el.users.addEventListener('click', (event) => {
         const btn = event.target.closest('.user-btn');
-        if (btn) insertMention(btn.dataset.name);
+        if (!btn) return;
+        insertMention(btn.dataset.name);
+        setSidebar(false);
       });
 
+      el.btnToggleSidebar.addEventListener('click', () => {
+        setSidebar(!el.app.classList.contains('sidebar-open'));
+      });
+      el.btnCloseSidebar.addEventListener('click', () => setSidebar(false));
+      el.backdrop.addEventListener('click', () => setSidebar(false));
+
+      // ---------- Conexão ----------
       function connect() {
         if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
         manualClose = false;
@@ -498,10 +645,15 @@
         });
       }
 
+      function cleanName(raw) {
+        return raw.trim().replace(/\s+/g, ' ').slice(0, 24);
+      }
+
       function join(name) {
         joined = true;
         el.who.textContent = name;
         el.who.hidden = false;
+        el.btnRename.hidden = false;
         el.btnLeave.hidden = false;
         el.overlay.classList.add('hidden');
         localStorage.setItem('hall-chat-name', name);
@@ -519,19 +671,64 @@
         myId = null;
         renderUsers([]);
         el.who.hidden = true;
+        el.btnRename.hidden = true;
         el.btnLeave.hidden = true;
         el.who.textContent = '';
         clearMessages();
+        setSidebar(false);
         setStatus('off', 'Desconectado');
         el.overlay.classList.remove('hidden');
         el.name.focus();
       }
 
+      function rename(name) {
+        if (!joined) return;
+        el.who.textContent = name;
+        localStorage.setItem('hall-chat-name', name);
+        myId = name;
+        pendingMessages.clear();
+        if (ws) {
+          const oldSocket = ws;
+          ws = null;
+          manualClose = true;
+          oldSocket.close(1000, 'renamed');
+        }
+        // Reconecta com o novo clientId para o servidor atualizar a lista de presentes.
+        connect();
+      }
+
+      function openRename() {
+        if (!joined) return;
+        el.renameInput.value = el.who.textContent;
+        el.nameOverlay.classList.remove('hidden');
+        el.renameInput.focus();
+        el.renameInput.select();
+      }
+
+      function closeRename() {
+        el.nameOverlay.classList.add('hidden');
+        el.btnRename.focus();
+      }
+
+      // ---------- Eventos ----------
       el.joinForm.addEventListener('submit', (event) => {
         event.preventDefault();
-        const raw = el.name.value.trim().replace(/\s+/g, ' ');
-        const name = raw || `Convidado${Math.floor(100 + Math.random() * 900)}`;
-        join(name.slice(0, 24));
+        const name = cleanName(el.name.value) || `Convidado${Math.floor(100 + Math.random() * 900)}`;
+        join(name);
+      });
+
+      el.btnRename.addEventListener('click', openRename);
+      el.btnCancelRename.addEventListener('click', closeRename);
+      el.nameOverlay.addEventListener('click', (event) => {
+        if (event.target === el.nameOverlay) closeRename();
+      });
+      el.renameForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const oldName = el.who.textContent;
+        const next = cleanName(el.renameInput.value);
+        closeRename();
+        if (!next || next === oldName) return;
+        rename(next);
       });
 
       el.btnLeave.addEventListener('click', leave);
@@ -554,6 +751,12 @@
       el.btnSend.addEventListener('click', sendMessage);
       el.text.addEventListener('keydown', (event) => {
         if (event.key === 'Enter') sendMessage();
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        setSidebar(false);
+        if (!el.nameOverlay.classList.contains('hidden')) closeRename();
       });
 
       el.name.value = localStorage.getItem('hall-chat-name') || '';

@@ -7,18 +7,18 @@ Servidor WebSocket em Node.js (`ws`) feito para rodar em Vercel Functions (Fluid
 - `lib/ws.js` — cria o servidor HTTP + `WebSocketServer` (lógica compartilhada)
 - `api/ws.js` — entrypoint da Vercel Functions (`/api/ws`)
 - `server.js` — servidor local (`node server.js`)
-- `public/chat.html` — chat básico (nome, histórico e contagem de online)
-- `public/client.html` — cliente de teste completo (conexão, envio, log, reconexão)
+- `public/index.html` — chat (Radio Peão Chat: nome editável, histórico, presença, menções)
+- `public/conncheck.html` — cliente de diagnóstico (conexão, envio, log, reconexão)
 - `vercel.json` — `maxDuration` da função
 
 ## Rodando localmente
 
 ```bash
 npm install
-npm start        # ws://localhost:3000/api/ws + cliente em http://localhost:3000/client.html
+npm start        # ws://localhost:3000/api/ws + chat em http://localhost:3000/
 ```
 
-Abra `http://localhost:3000/client.html` no navegador e clique em **Conectar**. Em produção (Vercel), o cliente fica em `https://<seu-projeto>.vercel.app/client.html` e já aponta para `wss://<host>/api/ws`.
+Abra `http://localhost:3000/` no navegador para usar o chat; o diagnóstico fica em `http://localhost:3000/conncheck.html`. Em produção (Vercel), o chat fica em `https://<seu-projeto>.vercel.app/` e o diagnóstico em `https://<seu-projeto>.vercel.app/conncheck.html`.
 
 Para testar com o cliente web completo (estático + WebSocket) via CLI da Vercel:
 
@@ -37,7 +37,8 @@ Requisitos:
 
 - Projeto criado na Vercel com **Fluid compute** habilitado (padrão em projetos novos; em projetos antigos, ative em *Settings → Functions*).
 - Endpoint em produção: `wss://hall-socket-server.vercel.app/api/ws`
-- Cliente de teste em produção: `https://hall-socket-server.vercel.app/client.html`
+- Chat em produção: `https://hall-socket-server.vercel.app/`
+- Diagnóstico em produção: `https://hall-socket-server.vercel.app/conncheck.html`
 
 ## Protocolo
 
