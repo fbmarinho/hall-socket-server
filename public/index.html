@@ -110,6 +110,10 @@
         flex: 0 0 auto;
       }
       .user-btn .uname { overflow: hidden; text-overflow: ellipsis; }
+      .user-btn .uname.has-bg {
+        padding: 0.1rem 0.4rem;
+        border-radius: 6px;
+      }
 
       .backdrop {
         display: none;
@@ -770,6 +774,10 @@
             if (typeof style.font === 'string' && FONTS[style.font]) {
               label.style.fontFamily = FONTS[style.font];
             }
+            if (typeof style.bg === 'string' && COLOR_RE.test(style.bg)) {
+              label.style.backgroundColor = style.bg;
+              label.classList.add('has-bg');
+            }
           }
 
           btn.append(avatar, label);
@@ -1053,6 +1061,7 @@
       buildSwatches(el.styleColor, TEXT_COLORS);
       buildSwatches(el.styleBg, BG_COLORS);
       syncStyleControls();
+      saveStyle();
       renderUsers([]);
       setStatus('off', 'Desconectado');
       // Entra automaticamente: usa o nome salvo (de uma alteração anterior) ou gera um aleatório.
