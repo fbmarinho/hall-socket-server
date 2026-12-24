@@ -228,9 +228,80 @@
         opacity: 0.75;
         margin-bottom: 0.12rem;
         display: flex;
-        gap: 0.4rem;
+        align-items: center;
+        gap: 0.35rem;
       }
       .msg.mine .meta { justify-content: flex-end; }
+      .msg .meta .reply-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: transparent;
+        border: 0;
+        border-radius: 4px;
+        padding: 2px 3px;
+        margin: 0;
+        color: inherit;
+        cursor: pointer;
+        line-height: 0;
+        font-weight: 400;
+        opacity: 0.85;
+      }
+      .msg .meta .reply-btn:hover { opacity: 1; }
+      .msg .meta .reply-btn:focus-visible { outline: 1px solid currentColor; outline-offset: 1px; }
+      .msg .msg-body {
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .msg .reply-quote {
+        border-left: 3px solid currentColor;
+        padding: 0.1rem 0.45rem;
+        margin-bottom: 0.3rem;
+        font-size: 0.72rem;
+        font-family: system-ui, -apple-system, sans-serif;
+        opacity: 0.85;
+        max-width: 100%;
+        min-width: 0;
+      }
+      .msg .reply-quote-name,
+      .msg .reply-quote-text {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .msg .reply-quote-name { font-weight: 600; }
+      .msg .reply-quote-text { opacity: 0.85; }
+
+      .reply-bar {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.4rem 0.9rem;
+        border-top: 1px solid var(--border);
+        background: var(--bg-soft);
+        font-size: 0.8rem;
+      }
+      .reply-bar.hidden { display: none; }
+      .reply-bar-info {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .reply-bar-label {
+        opacity: 0.75;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .reply-bar-text {
+        opacity: 0.9;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
       .sys {
         align-self: center;
         font-size: 0.75rem;
@@ -428,6 +499,14 @@
           <div class="empty" id="empty">Entre com um nome para começar a conversar.</div>
         </div>
 
+        <div class="reply-bar hidden" id="replyBar">
+          <div class="reply-bar-info">
+            <span class="reply-bar-label">Respondendo a <strong id="replyToName"></strong></span>
+            <span class="reply-bar-text" id="replyToText"></span>
+          </div>
+          <button id="btnCancelReply" class="icon-btn" type="button" aria-label="Cancelar resposta">✕</button>
+        </div>
+
         <footer>
           <button id="btnStyle" class="icon-btn" type="button" aria-label="Aparência das mensagens" title="Cor e fonte das mensagens">Aa</button>
           <input id="text" type="text" placeholder="Digite sua mensagem..." autocomplete="off" maxlength="2000" disabled />
@@ -510,6 +589,10 @@
         statusText: document.getElementById('statusText'),
         text: document.getElementById('text'),
         btnSend: document.getElementById('btnSend'),
+        replyBar: document.getElementById('replyBar'),
+        replyToName: document.getElementById('replyToName'),
+        replyToText: document.getElementById('replyToText'),
+        btnCancelReply: document.getElementById('btnCancelReply'),
         nameOverlay: document.getElementById('nameOverlay'),
         renameForm: document.getElementById('renameForm'),
         renameInput: document.getElementById('renameInput'),
@@ -538,6 +621,9 @@
       let manualClose = false;
       let joined = false;
       const pendingMessages = new Map();
+      let replyTarget = null;
+      const REPLY_ICON =
+        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>';
 
       // ---------- Estilo das mensagens (por pessoa) ----------
       const FONTS = {
@@ -627,6 +713,15 @@
         node.style.fontFamily = FONTS[s.font];
       }
 
+      // Na mensagem: fundo no balão; cor/fonte/tamanho só no texto (autor e hora ficam padrão).
+      function applyBubbleStyle(bubble, body, style) {
+        const s = sanitizeStyle(style);
+        bubble.style.backgroundColor = s.bg;
+        body.style.color = s.color;
+        body.style.fontSize = `${s.size}px`;
+        body.style.fontFamily = FONTS[s.font];
+      }
+
       function syncStyleControls() {
         markSwatch(el.styleColor, myStyle.color);
         markSwatch(el.styleBg, myStyle.bg);
@@ -711,17 +806,47 @@
         const mine = sender === (myId ?? el.who.textContent);
         const div = document.createElement('div');
         div.className = `msg ${mine ? 'mine' : 'other'}`;
+        div.dataset.msgId = message.id ?? '';
+
         const meta = document.createElement('div');
         meta.className = 'meta';
         const name = document.createElement('span');
         name.textContent = mine ? 'Você' : sender;
         const time = document.createElement('span');
+        time.className = 'msg-time';
         time.textContent = formatTime(message.ts);
-        meta.append(name, time);
+        const btnReply = document.createElement('button');
+        btnReply.type = 'button';
+        btnReply.className = 'reply-btn';
+        btnReply.title = 'Responder';
+        btnReply.setAttribute('aria-label', `Responder a ${mine ? 'você' : sender}`);
+        btnReply.innerHTML = REPLY_ICON;
+        btnReply.addEventListener('click', () =>
+          startReply({ from: message.from ?? sender, text: message.text }, div),
+        );
+        meta.append(name, time, btnReply);
+        div.appendChild(meta);
+
+        if (message.replyTo && typeof message.replyTo === 'object') {
+          const quote = document.createElement('div');
+          quote.className = 'reply-quote';
+          const qName = document.createElement('span');
+          qName.className = 'reply-quote-name';
+          const repliedFrom = typeof message.replyTo.from === 'string' ? message.replyTo.from : '';
+          qName.textContent = repliedFrom === (myId ?? el.who.textContent) ? 'Você' : repliedFrom || 'Mensagem';
+          const qText = document.createElement('span');
+          qText.className = 'reply-quote-text';
+          qText.textContent = typeof message.replyTo.text === 'string' ? message.replyTo.text : '';
+          quote.append(qName, qText);
+          div.appendChild(quote);
+        }
+
         const body = document.createElement('div');
+        body.className = 'msg-body';
         body.textContent = message.text;
-        div.append(meta, body);
-        if (message.style) applyMessageStyle(div, message.style);
+        div.appendChild(body);
+
+        if (message.style) applyBubbleStyle(div, body, message.style);
         el.empty.hidden = true;
         el.messages.appendChild(div);
         scrollToBottom();
@@ -731,12 +856,34 @@
       function handleChat(message) {
         const pendingEl = message.clientMsgId ? pendingMessages.get(message.clientMsgId) : null;
         if (pendingEl) {
-          // Mensagem já exibida localmente (envio otimista): só confirma com o ts do servidor.
+          // Mensagem já exibida localmente (envio otimista): só confirma id/ts do servidor.
           pendingMessages.delete(message.clientMsgId);
-          pendingEl.querySelector('.meta span:last-child').textContent = formatTime(message.ts);
+          if (message.id) pendingEl.dataset.msgId = message.id;
+          const timeEl = pendingEl.querySelector('.msg-time');
+          if (timeEl) timeEl.textContent = formatTime(message.ts);
           return;
         }
         renderChat(message);
+      }
+
+      function truncateText(text, max) {
+        return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+      }
+
+      function startReply(source, msgEl) {
+        const id = msgEl?.dataset.msgId || source.id || null;
+        replyTarget = { from: source.from ?? '', text: truncateText(source.text ?? '', 140) };
+        if (id) replyTarget.id = id;
+        const me = myId ?? el.who.textContent;
+        el.replyToName.textContent = replyTarget.from === me ? 'Você' : replyTarget.from || 'Mensagem';
+        el.replyToText.textContent = replyTarget.text;
+        el.replyBar.classList.remove('hidden');
+        if (ws && ws.readyState === WebSocket.OPEN) el.text.focus();
+      }
+
+      function cancelReply() {
+        replyTarget = null;
+        el.replyBar.classList.add('hidden');
       }
 
       function clearMessages() {
@@ -942,6 +1089,7 @@
         el.btnRename.hidden = true;
         el.btnLeave.hidden = true;
         el.who.textContent = '';
+        cancelReply();
         clearMessages();
         setSidebar(false);
         setStatus('off', 'Desconectado');
@@ -1011,7 +1159,9 @@
           typeof crypto.randomUUID === 'function'
             ? crypto.randomUUID()
             : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-        ws.send(JSON.stringify({ type: 'chat', text, clientMsgId, style: myStyle }));
+        const payload = { type: 'chat', text, clientMsgId, style: myStyle };
+        if (replyTarget) payload.replyTo = { ...replyTarget };
+        ws.send(JSON.stringify(payload));
         el.text.value = '';
         // Envio otimista: mostra a mensagem na hora e reconcilia quando o servidor confirmar.
         const div = renderChat({
@@ -1019,8 +1169,10 @@
           text,
           ts: Date.now(),
           style: { ...myStyle },
+          replyTo: replyTarget ? { ...replyTarget } : undefined,
         });
         pendingMessages.set(clientMsgId, div);
+        cancelReply();
         if (shouldDismissKeyboard()) {
           el.text.blur();
         } else {
@@ -1046,6 +1198,8 @@
         if (event.target === el.styleOverlay) closeStyle();
       });
 
+      el.btnCancelReply.addEventListener('click', cancelReply);
+
       el.btnSend.addEventListener('click', sendMessage);
       el.text.addEventListener('keydown', (event) => {
         if (event.key === 'Enter') sendMessage();
@@ -1056,6 +1210,7 @@
         setSidebar(false);
         if (!el.nameOverlay.classList.contains('hidden')) closeRename();
         if (!el.styleOverlay.classList.contains('hidden')) closeStyle();
+        if (replyTarget) cancelReply();
       });
 
       buildSwatches(el.styleColor, TEXT_COLORS);
