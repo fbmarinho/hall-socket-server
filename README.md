@@ -49,7 +49,8 @@ Mensagens trafegam em texto/JSON:
 | Direção | Exemplo | Descrição |
 | --- | --- | --- |
 | server → client | `{"type":"welcome","clientId":"...","clients":2}` | Enviada ao conectar |
-| server → client | `{"type":"presence","clients":2,"users":["alice","bob"]}` | Contagem e nomes de quem está na sala |
+| server → client | `{"type":"presence","clients":2,"users":["alice","bob"],"profiles":[{"name":"alice","style":{"color":"#ffd43b","bg":"#1f6feb","size":13,"font":"serif"}},{"name":"bob","style":null}]}` | Contagem, nomes e estilo (cor/fonte) de quem está na sala |
+| client → server | `{"type":"profile","style":{"color":"#ffd43b","bg":"#1f6feb","size":13,"font":"serif"}}` | Informa/atualiza o próprio estilo (usado na lista de presentes); sanitizado como o `style` do chat |
 | client → server | `{"type":"ping"}` | Server responde `{"type":"pong"}` |
 | client → server | `{"type":"chat","text":"oi","clientMsgId":"opcional","style":{"color":"#ffffff","bg":"#1f6feb","size":13,"font":"default"}}` | Chat: valida e faz broadcast de `{"type":"chat","id":"...","from":"alice","text":"oi","ts":...,"clientMsgId":"...","style":{...}}`. O `style` é opcional e sanitizado no servidor: `color`/`bg` em hex `#rrggbb`, `size` inteiro de 8 a 14, `font` em `default \| serif \| mono \| cursive`. O `clientMsgId` volta no eco para o cliente reconciliar o envio otimista |
 | server → client | `{"type":"history","messages":[...]}` | Últimas 50 mensagens de chat ao conectar |

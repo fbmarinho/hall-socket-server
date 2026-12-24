@@ -600,12 +600,19 @@
         return style;
       })();
 
+      function sendProfile() {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: 'profile', style: myStyle }));
+        }
+      }
+
       function saveStyle() {
         try {
           localStorage.setItem('hall-chat-style', JSON.stringify(myStyle));
         } catch {
           /* storage indisponível: mantém só em memória */
         }
+        sendProfile();
       }
 
       function applyMessageStyle(node, style) {
@@ -734,10 +741,12 @@
         updateEmpty();
       }
 
-      function renderUsers(users) {
-        el.onlineCount.textContent = users.length;
+      function renderUsers(profiles) {
+        el.onlineCount.textContent = profiles.length;
         el.users.replaceChildren();
-        for (const name of users) {
+        for (const profile of profiles) {
+          const name = typeof profile === 'string' ? profile : profile.name;
+          const style = typeof profile === 'object' && profile ? profile.style : null;
           const li = document.createElement('li');
           const btn = document.createElement('button');
           btn.type = 'button';
@@ -754,6 +763,14 @@
           const label = document.createElement('span');
           label.className = 'uname';
           label.textContent = name;
+          if (style) {
+            if (typeof style.color === 'string' && COLOR_RE.test(style.color)) {
+              label.style.color = style.color;
+            }
+            if (typeof style.font === 'string' && FONTS[style.font]) {
+              label.style.fontFamily = FONTS[style.font];
+            }
+          }
 
           btn.append(avatar, label);
           li.appendChild(btn);
@@ -805,6 +822,7 @@
           if (ws !== socket) return;
           reconnectDelay = 1000;
           setStatus('on', 'Conectado');
+          sendProfile();
         });
 
         socket.addEventListener('message', (event) => {
@@ -839,7 +857,7 @@
               break;
             }
             case 'presence':
-              renderUsers(data.users ?? []);
+              renderUsers(data.profiles ?? (data.users ?? []).map((name) => ({ name })));
               break;
             case 'error':
               addSystem(`Erro: ${data.message}`);
