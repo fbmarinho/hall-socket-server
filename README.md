@@ -48,9 +48,9 @@ Mensagens trafegam em texto/JSON:
 | Direção | Exemplo | Descrição |
 | --- | --- | --- |
 | server → client | `{"type":"welcome","clientId":"...","clients":2}` | Enviada ao conectar |
-| server → client | `{"type":"presence","clients":2}` | Contagem de clientes conectados |
+| server → client | `{"type":"presence","clients":2,"users":["alice","bob"]}` | Contagem e nomes de quem está na sala |
 | client → server | `{"type":"ping"}` | Server responde `{"type":"pong"}` |
-| client → server | `{"type":"chat","text":"oi"}` | Chat: valida e faz broadcast de `{"type":"chat","id":"...","from":"alice","text":"oi","ts":1700000000000}` |
+| client → server | `{"type":"chat","text":"oi","clientMsgId":"opcional"}` | Chat: valida e faz broadcast de `{"type":"chat","id":"...","from":"alice","text":"oi","ts":...,"clientMsgId":"..."}` (o `clientMsgId` volta no eco para o cliente reconciliar o envio otimista) |
 | server → client | `{"type":"history","messages":[...]}` | Últimas 50 mensagens de chat ao conectar |
 | server → client | `{"type":"error","message":"..."}` | Ex.: mensagem vazia ou acima de 2000 caracteres |
 | client → server | `"olá"` ou outro JSON | Broadcast genérico: `{"type":"message","from":"alice","payload":...,"clients":N}` |

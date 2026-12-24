@@ -33,6 +33,75 @@
         overflow: hidden;
         background: Canvas;
       }
+      .sidebar {
+        width: 180px;
+        flex: 0 0 auto;
+        border-right: 1px solid var(--border);
+        background: var(--bg-soft);
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .sidebar-title {
+        padding: 0.7rem 0.75rem 0.45rem;
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        opacity: 0.7;
+        white-space: nowrap;
+      }
+      .users {
+        list-style: none;
+        margin: 0;
+        padding: 0 0.4rem 0.5rem;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 0.15rem;
+      }
+      .users li { margin: 0; }
+      .user-btn {
+        width: 100%;
+        text-align: left;
+        background: transparent;
+        border: 0;
+        color: inherit;
+        font-weight: 400;
+        padding: 0.32rem 0.45rem;
+        border-radius: 6px;
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        font-size: 0.88rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .user-btn:hover { background: var(--bg-soft); filter: none; outline: 1px solid var(--border); }
+      .user-btn:focus-visible { outline: 2px solid var(--accent); }
+      .user-btn.me { font-weight: 700; }
+      .user-btn .avatar {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: var(--accent);
+        color: #fff;
+        font-size: 0.68rem;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+      }
+      .user-btn .uname { overflow: hidden; text-overflow: ellipsis; }
+      .main {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
       header {
         display: flex;
         align-items: center;
@@ -156,30 +225,42 @@
       }
       .join-card h2 { margin: 0; font-size: 1.1rem; }
       .join-card p { margin: 0; font-size: 0.82rem; opacity: 0.7; }
-      .app { position: relative; }
+      .app { position: relative; flex-direction: row; }
+      @media (max-width: 560px) {
+        .sidebar { width: 120px; }
+        .sidebar-title { font-size: 0.68rem; padding: 0.55rem 0.5rem 0.35rem; }
+        body { padding: 0.5rem; }
+        .app { height: calc(100vh - 1rem); }
+      }
     </style>
   </head>
   <body>
     <div class="app">
-      <header>
-        <h1>Hall Chat</h1>
-        <span class="who" id="who" hidden></span>
-        <span class="status">
-          <span class="dot" id="dot" aria-hidden="true"></span>
-          <span id="statusText">Desconectado</span>
-          <span id="online"></span>
-        </span>
-        <button id="btnLeave" class="secondary" hidden>Sair</button>
-      </header>
+      <aside class="sidebar" aria-label="Pessoas na sala">
+        <div class="sidebar-title">Na sala (<span id="onlineCount">0</span>)</div>
+        <ul id="users" class="users"></ul>
+      </aside>
 
-      <div id="messages" aria-live="polite">
-        <div class="empty" id="empty">Entre com um nome para começar a conversar.</div>
+      <div class="main">
+        <header>
+          <h1>Hall Chat</h1>
+          <span class="who" id="who" hidden></span>
+          <span class="status">
+            <span class="dot" id="dot" aria-hidden="true"></span>
+            <span id="statusText">Desconectado</span>
+          </span>
+          <button id="btnLeave" class="secondary" hidden>Sair</button>
+        </header>
+
+        <div id="messages" aria-live="polite">
+          <div class="empty" id="empty">Entre com um nome para começar a conversar.</div>
+        </div>
+
+        <footer>
+          <input id="text" type="text" placeholder="Digite sua mensagem..." autocomplete="off" maxlength="2000" disabled />
+          <button id="btnSend" disabled>Enviar</button>
+        </footer>
       </div>
-
-      <footer>
-        <input id="text" type="text" placeholder="Digite sua mensagem..." autocomplete="off" maxlength="2000" disabled />
-        <button id="btnSend" disabled>Enviar</button>
-      </footer>
 
       <div class="overlay" id="overlay">
         <form class="join-card" id="joinForm">
@@ -201,7 +282,8 @@
         who: document.getElementById('who'),
         dot: document.getElementById('dot'),
         statusText: document.getElementById('statusText'),
-        online: document.getElementById('online'),
+        onlineCount: document.getElementById('onlineCount'),
+        users: document.getElementById('users'),
         btnLeave: document.getElementById('btnLeave'),
         text: document.getElementById('text'),
         btnSend: document.getElementById('btnSend'),
@@ -218,6 +300,7 @@
       let reconnectTimer = null;
       let manualClose = false;
       let joined = false;
+      const pendingMessages = new Map();
 
       function setStatus(state, text) {
         el.dot.className = `dot ${state}`;
@@ -253,13 +336,14 @@
       }
 
       function renderChat(message) {
-        const mine = message.from === myId;
+        const sender = message.from ?? el.who.textContent ?? '';
+        const mine = sender === (myId ?? el.who.textContent);
         const div = document.createElement('div');
         div.className = `msg ${mine ? 'mine' : 'other'}`;
         const meta = document.createElement('div');
         meta.className = 'meta';
         const name = document.createElement('span');
-        name.textContent = mine ? 'Você' : message.from;
+        name.textContent = mine ? 'Você' : sender;
         const time = document.createElement('span');
         time.textContent = formatTime(message.ts);
         meta.append(name, time);
@@ -269,12 +353,72 @@
         el.empty.hidden = true;
         el.messages.appendChild(div);
         scrollToBottom();
+        return div;
+      }
+
+      function handleChat(message) {
+        const pendingEl = message.clientMsgId ? pendingMessages.get(message.clientMsgId) : null;
+        if (pendingEl) {
+          // Mensagem já exibida localmente (envio otimista): só confirma com o ts do servidor.
+          pendingMessages.delete(message.clientMsgId);
+          pendingEl.querySelector('.meta span:last-child').textContent = formatTime(message.ts);
+          return;
+        }
+        renderChat(message);
       }
 
       function clearMessages() {
+        pendingMessages.clear();
         el.messages.querySelectorAll('.msg, .sys').forEach((node) => node.remove());
         updateEmpty();
       }
+
+      function renderUsers(users) {
+        el.onlineCount.textContent = users.length;
+        el.users.replaceChildren();
+        for (const name of users) {
+          const li = document.createElement('li');
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `user-btn${name === myId ? ' me' : ''}`;
+          btn.dataset.name = name;
+          btn.title = `Mencionar @${name}`;
+          btn.setAttribute('aria-label', `Mencionar ${name} no chat`);
+
+          const avatar = document.createElement('span');
+          avatar.className = 'avatar';
+          avatar.textContent = name.slice(0, 1).toUpperCase();
+          avatar.setAttribute('aria-hidden', 'true');
+
+          const label = document.createElement('span');
+          label.className = 'uname';
+          label.textContent = name;
+
+          btn.append(avatar, label);
+          li.appendChild(btn);
+          el.users.appendChild(li);
+        }
+      }
+
+      function insertMention(name) {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        const input = el.text;
+        const start = input.selectionStart ?? input.value.length;
+        const end = input.selectionEnd ?? input.value.length;
+        const before = input.value.slice(0, start);
+        const after = input.value.slice(end);
+        const needsSpace = before.length > 0 && !/\s$/.test(before);
+        const mention = `${needsSpace ? ' ' : ''}@${name} `;
+        input.value = before + mention + after;
+        const pos = (before + mention).length;
+        input.focus();
+        input.setSelectionRange(pos, pos);
+      }
+
+      el.users.addEventListener('click', (event) => {
+        const btn = event.target.closest('.user-btn');
+        if (btn) insertMention(btn.dataset.name);
+      });
 
       function connect() {
         if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
@@ -314,10 +458,18 @@
               }
               break;
             case 'chat':
-              renderChat(data);
+              handleChat(data);
               break;
+            // Compatibilidade com servidores antigos que embrulham o JSON em { type: "message", payload }
+            case 'message': {
+              const payload = data.payload;
+              if (payload && typeof payload === 'object' && payload.type === 'chat' && typeof payload.text === 'string') {
+                handleChat({ ...payload, from: data.from ?? payload.from, ts: payload.ts ?? Date.now() });
+              }
+              break;
+            }
             case 'presence':
-              el.online.textContent = `· ${data.clients} online`;
+              renderUsers(data.users ?? []);
               break;
             case 'error':
               addSystem(`Erro: ${data.message}`);
@@ -365,7 +517,7 @@
         }
         joined = false;
         myId = null;
-        el.online.textContent = '';
+        renderUsers([]);
         el.who.hidden = true;
         el.btnLeave.hidden = true;
         el.who.textContent = '';
@@ -387,8 +539,15 @@
       function sendMessage() {
         const text = el.text.value.trim();
         if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
-        ws.send(JSON.stringify({ type: 'chat', text }));
+        const clientMsgId =
+          typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+        ws.send(JSON.stringify({ type: 'chat', text, clientMsgId }));
         el.text.value = '';
+        // Envio otimista: mostra a mensagem na hora e reconcilia quando o servidor confirmar.
+        const div = renderChat({ from: myId ?? el.who.textContent, text, ts: Date.now() });
+        pendingMessages.set(clientMsgId, div);
         el.text.focus();
       }
 
@@ -399,6 +558,7 @@
 
       el.name.value = localStorage.getItem('hall-chat-name') || '';
       el.name.focus();
+      renderUsers([]);
       setStatus('off', 'Desconectado');
     </script>
   </body>
