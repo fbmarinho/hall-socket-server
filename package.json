@@ -1,0 +1,17 @@
+{
+  "name": "hall-socket-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Servidor WebSocket em Node.js para Vercel Functions",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "vercel dev"
+  },
+  "dependencies": {
+    "ws": "^8.18.3"
+  }
+}
