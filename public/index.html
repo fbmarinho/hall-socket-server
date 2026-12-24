@@ -292,7 +292,53 @@
       }
       .join-card h2 { margin: 0; font-size: 1.1rem; }
       .join-card p { margin: 0; font-size: 0.82rem; opacity: 0.7; }
-      .form-actions { display: flex; gap: 0.5rem; justify-content: flex-end; }
+      .form-actions { display: flex; gap: 0.5rem; justify-content: flex-end; flex-wrap: wrap; }
+
+      /* ---------- Modal de aparência ---------- */
+      .style-field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        font-size: 0.82rem;
+      }
+      .style-field label {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.5rem;
+        opacity: 0.85;
+      }
+      input[type="color"] {
+        width: 100%;
+        height: 38px;
+        padding: 2px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: transparent;
+        cursor: pointer;
+      }
+      input[type="range"] {
+        width: 100%;
+        padding: 0;
+        accent-color: var(--accent);
+        cursor: pointer;
+      }
+      select {
+        font: inherit;
+        padding: 0.45rem 0.55rem;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: transparent;
+        color: inherit;
+      }
+      .style-preview {
+        align-self: flex-start;
+        max-width: 100%;
+        padding: 0.45rem 0.65rem;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
 
       /* ---------- Mobile: sidebar off-canvas ---------- */
       @media (max-width: 720px) {
@@ -365,6 +411,7 @@
         </div>
 
         <footer>
+          <button id="btnStyle" class="icon-btn" type="button" aria-label="Aparência das mensagens" title="Cor e fonte das mensagens">Aa</button>
           <input id="text" type="text" placeholder="Digite sua mensagem..." autocomplete="off" maxlength="2000" disabled />
           <button id="btnSend" type="button" disabled>Enviar</button>
         </footer>
@@ -387,6 +434,39 @@
           <div class="form-actions">
             <button type="button" class="secondary" id="btnCancelRename">Cancelar</button>
             <button type="submit">Salvar</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="overlay transparent hidden" id="styleOverlay" role="dialog" aria-modal="true" aria-labelledby="styleTitle">
+        <form class="join-card" id="styleForm">
+          <h2 id="styleTitle">Aparência das mensagens</h2>
+          <p>Escolha como as suas mensagens aparecem para todos na sala.</p>
+          <div class="style-field">
+            <label for="styleColor">Cor do texto</label>
+            <input type="color" id="styleColor" />
+          </div>
+          <div class="style-field">
+            <label for="styleBg">Cor do fundo</label>
+            <input type="color" id="styleBg" />
+          </div>
+          <div class="style-field">
+            <label for="styleSize">Tamanho da fonte <span id="styleSizeValue">13</span>px</label>
+            <input type="range" id="styleSize" min="8" max="14" step="1" value="13" />
+          </div>
+          <div class="style-field">
+            <label for="styleFont">Fonte</label>
+            <select id="styleFont">
+              <option value="default">Padrão</option>
+              <option value="serif">Serifada</option>
+              <option value="mono">Monoespaçada</option>
+              <option value="cursive">Cursiva</option>
+            </select>
+          </div>
+          <div class="style-preview" id="stylePreview">Exemplo de mensagem</div>
+          <div class="form-actions">
+            <button type="button" class="secondary" id="btnStyleReset">Restaurar padrão</button>
+            <button type="submit">Fechar</button>
           </div>
         </form>
       </div>
@@ -418,6 +498,16 @@
         renameForm: document.getElementById('renameForm'),
         renameInput: document.getElementById('renameInput'),
         btnCancelRename: document.getElementById('btnCancelRename'),
+        btnStyle: document.getElementById('btnStyle'),
+        styleOverlay: document.getElementById('styleOverlay'),
+        styleForm: document.getElementById('styleForm'),
+        styleColor: document.getElementById('styleColor'),
+        styleBg: document.getElementById('styleBg'),
+        styleSize: document.getElementById('styleSize'),
+        styleSizeValue: document.getElementById('styleSizeValue'),
+        styleFont: document.getElementById('styleFont'),
+        stylePreview: document.getElementById('stylePreview'),
+        btnStyleReset: document.getElementById('btnStyleReset'),
       };
 
       const WS_URL =
@@ -432,6 +522,87 @@
       let manualClose = false;
       let joined = false;
       const pendingMessages = new Map();
+
+      // ---------- Estilo das mensagens (por pessoa) ----------
+      const FONTS = {
+        default: 'system-ui, -apple-system, sans-serif',
+        serif: 'Georgia, "Times New Roman", serif',
+        mono: 'ui-monospace, SFMono-Regular, Consolas, monospace',
+        cursive: '"Comic Sans MS", "Segoe Print", "Bradley Hand", cursive',
+      };
+      const DEFAULT_STYLE = { color: '#ffffff', bg: '#1f6feb', size: 13, font: 'default' };
+      const COLOR_RE = /^#[0-9a-f]{6}$/i;
+
+      function clampSize(value) {
+        const n = Number(value);
+        if (!Number.isFinite(n)) return DEFAULT_STYLE.size;
+        return Math.min(14, Math.max(8, Math.round(n)));
+      }
+
+      function sanitizeStyle(raw) {
+        const style = { ...DEFAULT_STYLE };
+        if (!raw || typeof raw !== 'object') return style;
+        if (typeof raw.color === 'string' && COLOR_RE.test(raw.color)) style.color = raw.color.toLowerCase();
+        if (typeof raw.bg === 'string' && COLOR_RE.test(raw.bg)) style.bg = raw.bg.toLowerCase();
+        if (raw.size !== undefined) style.size = clampSize(raw.size);
+        if (typeof raw.font === 'string' && FONTS[raw.font]) style.font = raw.font;
+        return style;
+      }
+
+      let myStyle = (() => {
+        try {
+          return sanitizeStyle(JSON.parse(localStorage.getItem('hall-chat-style') || 'null'));
+        } catch {
+          return { ...DEFAULT_STYLE };
+        }
+      })();
+
+      function saveStyle() {
+        try {
+          localStorage.setItem('hall-chat-style', JSON.stringify(myStyle));
+        } catch {
+          /* storage indisponível: mantém só em memória */
+        }
+      }
+
+      function applyMessageStyle(node, style) {
+        const s = sanitizeStyle(style);
+        node.style.color = s.color;
+        node.style.backgroundColor = s.bg;
+        node.style.fontSize = `${s.size}px`;
+        node.style.fontFamily = FONTS[s.font];
+      }
+
+      function syncStyleControls() {
+        el.styleColor.value = myStyle.color;
+        el.styleBg.value = myStyle.bg;
+        el.styleSize.value = String(myStyle.size);
+        el.styleSizeValue.textContent = String(myStyle.size);
+        el.styleFont.value = myStyle.font;
+        applyMessageStyle(el.stylePreview, myStyle);
+      }
+
+      function openStyle() {
+        syncStyleControls();
+        el.styleOverlay.classList.remove('hidden');
+      }
+
+      function closeStyle() {
+        el.styleOverlay.classList.add('hidden');
+        el.btnStyle.focus();
+      }
+
+      function updateStyleFromControls() {
+        myStyle = sanitizeStyle({
+          color: el.styleColor.value,
+          bg: el.styleBg.value,
+          size: el.styleSize.value,
+          font: el.styleFont.value,
+        });
+        el.styleSizeValue.textContent = String(myStyle.size);
+        applyMessageStyle(el.stylePreview, myStyle);
+        saveStyle();
+      }
 
       // ---------- UI helpers ----------
       function setStatus(state, text) {
@@ -488,6 +659,7 @@
         const body = document.createElement('div');
         body.textContent = message.text;
         div.append(meta, body);
+        if (message.style) applyMessageStyle(div, message.style);
         el.empty.hidden = true;
         el.messages.appendChild(div);
         scrollToBottom();
@@ -740,13 +912,34 @@
           typeof crypto.randomUUID === 'function'
             ? crypto.randomUUID()
             : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-        ws.send(JSON.stringify({ type: 'chat', text, clientMsgId }));
+        ws.send(JSON.stringify({ type: 'chat', text, clientMsgId, style: myStyle }));
         el.text.value = '';
         // Envio otimista: mostra a mensagem na hora e reconcilia quando o servidor confirmar.
-        const div = renderChat({ from: myId ?? el.who.textContent, text, ts: Date.now() });
+        const div = renderChat({
+          from: myId ?? el.who.textContent,
+          text,
+          ts: Date.now(),
+          style: { ...myStyle },
+        });
         pendingMessages.set(clientMsgId, div);
         el.text.focus();
       }
+
+      el.btnStyle.addEventListener('click', openStyle);
+      el.styleForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        closeStyle();
+      });
+      el.styleForm.addEventListener('input', updateStyleFromControls);
+      el.styleForm.addEventListener('change', updateStyleFromControls);
+      el.btnStyleReset.addEventListener('click', () => {
+        myStyle = { ...DEFAULT_STYLE };
+        saveStyle();
+        syncStyleControls();
+      });
+      el.styleOverlay.addEventListener('click', (event) => {
+        if (event.target === el.styleOverlay) closeStyle();
+      });
 
       el.btnSend.addEventListener('click', sendMessage);
       el.text.addEventListener('keydown', (event) => {
@@ -757,6 +950,7 @@
         if (event.key !== 'Escape') return;
         setSidebar(false);
         if (!el.nameOverlay.classList.contains('hidden')) closeRename();
+        if (!el.styleOverlay.classList.contains('hidden')) closeStyle();
       });
 
       el.name.value = localStorage.getItem('hall-chat-name') || '';

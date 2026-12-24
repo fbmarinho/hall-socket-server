@@ -51,7 +51,7 @@ Mensagens trafegam em texto/JSON:
 | server → client | `{"type":"welcome","clientId":"...","clients":2}` | Enviada ao conectar |
 | server → client | `{"type":"presence","clients":2,"users":["alice","bob"]}` | Contagem e nomes de quem está na sala |
 | client → server | `{"type":"ping"}` | Server responde `{"type":"pong"}` |
-| client → server | `{"type":"chat","text":"oi","clientMsgId":"opcional"}` | Chat: valida e faz broadcast de `{"type":"chat","id":"...","from":"alice","text":"oi","ts":...,"clientMsgId":"..."}` (o `clientMsgId` volta no eco para o cliente reconciliar o envio otimista) |
+| client → server | `{"type":"chat","text":"oi","clientMsgId":"opcional","style":{"color":"#ffffff","bg":"#1f6feb","size":13,"font":"default"}}` | Chat: valida e faz broadcast de `{"type":"chat","id":"...","from":"alice","text":"oi","ts":...,"clientMsgId":"...","style":{...}}`. O `style` é opcional e sanitizado no servidor: `color`/`bg` em hex `#rrggbb`, `size` inteiro de 8 a 14, `font` em `default \| serif \| mono \| cursive`. O `clientMsgId` volta no eco para o cliente reconciliar o envio otimista |
 | server → client | `{"type":"history","messages":[...]}` | Últimas 50 mensagens de chat ao conectar |
 | server → client | `{"type":"error","message":"..."}` | Ex.: mensagem vazia ou acima de 2000 caracteres |
 | client → server | `"olá"` ou outro JSON | Broadcast genérico: `{"type":"message","from":"alice","payload":...,"clients":N}` |
