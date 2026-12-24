@@ -417,12 +417,11 @@
         </footer>
       </div>
 
-      <div class="overlay" id="overlay">
+      <div class="overlay hidden" id="overlay">
         <form class="join-card" id="joinForm">
-          <h2>Entrar no chat</h2>
-          <p>Escolha um nome para aparecer para os outros participantes.</p>
-          <input id="name" type="text" placeholder="Seu nome (ex.: alice)" maxlength="24" autocomplete="nickname" required />
-          <button type="submit">Entrar</button>
+          <h2>Você saiu da sala</h2>
+          <p>Entre novamente para continuar conversando.</p>
+          <button type="submit">Entrar novamente</button>
         </form>
       </div>
 
@@ -485,7 +484,6 @@
         empty: document.getElementById('empty'),
         overlay: document.getElementById('overlay'),
         joinForm: document.getElementById('joinForm'),
-        name: document.getElementById('name'),
         who: document.getElementById('who'),
         btnRename: document.getElementById('btnRename'),
         btnLeave: document.getElementById('btnLeave'),
@@ -821,6 +819,26 @@
         return raw.trim().replace(/\s+/g, ' ').slice(0, 24);
       }
 
+      function randomName() {
+        return `Peão ${Math.floor(100 + Math.random() * 900)}`;
+      }
+
+      function getStoredName() {
+        try {
+          return cleanName(localStorage.getItem('hall-chat-name') || '');
+        } catch {
+          return '';
+        }
+      }
+
+      function saveName(name) {
+        try {
+          localStorage.setItem('hall-chat-name', name);
+        } catch {
+          /* storage indisponível: mantém só em memória */
+        }
+      }
+
       function join(name) {
         joined = true;
         el.who.textContent = name;
@@ -828,7 +846,6 @@
         el.btnRename.hidden = false;
         el.btnLeave.hidden = false;
         el.overlay.classList.add('hidden');
-        localStorage.setItem('hall-chat-name', name);
         connect();
       }
 
@@ -850,13 +867,12 @@
         setSidebar(false);
         setStatus('off', 'Desconectado');
         el.overlay.classList.remove('hidden');
-        el.name.focus();
       }
 
       function rename(name) {
         if (!joined) return;
         el.who.textContent = name;
-        localStorage.setItem('hall-chat-name', name);
+        saveName(name);
         myId = name;
         pendingMessages.clear();
         if (ws) {
@@ -885,8 +901,7 @@
       // ---------- Eventos ----------
       el.joinForm.addEventListener('submit', (event) => {
         event.preventDefault();
-        const name = cleanName(el.name.value) || `Convidado${Math.floor(100 + Math.random() * 900)}`;
-        join(name);
+        join(getStoredName() || randomName());
       });
 
       el.btnRename.addEventListener('click', openRename);
@@ -953,10 +968,10 @@
         if (!el.styleOverlay.classList.contains('hidden')) closeStyle();
       });
 
-      el.name.value = localStorage.getItem('hall-chat-name') || '';
-      el.name.focus();
       renderUsers([]);
       setStatus('off', 'Desconectado');
+      // Entra automaticamente: usa o nome salvo (de uma alteração anterior) ou gera um aleatório.
+      join(getStoredName() || randomName());
     </script>
   </body>
 </html>
