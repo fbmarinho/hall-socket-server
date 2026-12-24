@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hall Socket Server - Teste</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+      #status { font-size: 0.9rem; color: #555; margin-bottom: 0.5rem; }
+      #log { border: 1px solid #ddd; border-radius: 6px; height: 320px; overflow: auto; padding: 0.5rem; background: #fafafa; font-family: ui-monospace, monospace; font-size: 13px; white-space: pre-wrap; }
+      form { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+      input { flex: 1; padding: 0.5rem; }
+    </style>
+  </head>
+  <body>
+    <h1>Hall Socket Server</h1>
+    <div id="status">Desconectado</div>
+    <div id="log"></div>
+    <form id="form">
+      <input id="text" placeholder="Digite uma mensagem..." autocomplete="off" />
+      <button type="submit">Enviar</button>
+    </form>
+
+    <script>
+      const statusEl = document.getElementById('status');
+      const logEl = document.getElementById('log');
+      const form = document.getElementById('form');
+      const textEl = document.getElementById('text');
+
+      const url =
+        location.protocol === 'http:' || location.protocol === 'https:'
+          ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/ws`
+          : 'wss://hall-socket-server.vercel.app/api/ws';
+      let socket;
+      let reconnectDelay = 1000;
+
+      function log(line) {
+        logEl.textContent += `${new Date().toLocaleTimeString()} ${line}\n`;
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+
+      function connect() {
+        statusEl.textContent = 'Conectando...';
+        socket = new WebSocket(url);
+
+        socket.addEventListener('open', () => {
+          reconnectDelay = 1000;
+          statusEl.textContent = 'Conectado';
+          log('Conectado ao servidor');
+        });
+
+        socket.addEventListener('message', (event) => {
+          log(`<- ${event.data}`);
+        });
+
+        socket.addEventListener('close', () => {
+          statusEl.textContent = `Desconectado. Reconectando em ${reconnectDelay / 1000}s...`;
+          setTimeout(connect, reconnectDelay);
+          reconnectDelay = Math.min(reconnectDelay * 2, 30000);
+        });
+
+        socket.addEventListener('error', () => {
+          log('Erro na conexão');
+        });
+      }
+
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const text = textEl.value.trim();
+        if (!text) return;
+        if (socket?.readyState !== WebSocket.OPEN) {
+          log('Não conectado');
+          return;
+        }
+        socket.send(text);
+        log(`-> ${text}`);
+        textEl.value = '';
+      });
+
+      connect();
+    </script>
+  </body>
+</html>
