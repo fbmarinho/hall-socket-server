@@ -27,7 +27,10 @@
       const form = document.getElementById('form');
       const textEl = document.getElementById('text');
 
-      const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/ws`;
+      const url =
+        location.protocol === 'http:' || location.protocol === 'https:'
+          ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/ws`
+          : 'wss://hall-socket-server.vercel.app/api/ws';
       let socket;
       let reconnectDelay = 1000;
 

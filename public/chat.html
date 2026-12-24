@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hall Chat</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --border: #8884;
+        --bg-soft: #8881;
+        --accent: #1f6feb;
+        --ok: #1a7f37;
+        --warn: #9a6700;
+        --err: #cf222e;
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; margin: 0; }
+      body {
+        font-family: system-ui, -apple-system, sans-serif;
+        display: flex;
+        justify-content: center;
+        padding: 1rem;
+      }
+      .app {
+        width: 100%;
+        max-width: 760px;
+        height: calc(100vh - 2rem);
+        display: flex;
+        flex-direction: column;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+        background: Canvas;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        padding: 0.65rem 0.9rem;
+        border-bottom: 1px solid var(--border);
+        background: var(--bg-soft);
+      }
+      header h1 { font-size: 1.05rem; margin: 0; }
+      .status {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        font-size: 0.8rem;
+        margin-left: auto;
+      }
+      .dot { width: 9px; height: 9px; border-radius: 50%; background: #888; }
+      .dot.on { background: var(--ok); }
+      .dot.connecting { background: var(--warn); }
+      .dot.off { background: var(--err); }
+      .who {
+        font-size: 0.8rem;
+        opacity: 0.8;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 0.15rem 0.55rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 180px;
+      }
+      #messages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 0.9rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.45rem;
+      }
+      .empty {
+        margin: auto;
+        text-align: center;
+        opacity: 0.6;
+        font-size: 0.9rem;
+      }
+      .msg {
+        max-width: 78%;
+        padding: 0.45rem 0.65rem;
+        border-radius: 10px;
+        background: var(--bg-soft);
+        word-break: break-word;
+        white-space: pre-wrap;
+      }
+      .msg.mine {
+        align-self: flex-end;
+        background: var(--accent);
+        color: #fff;
+      }
+      .msg.other { align-self: flex-start; }
+      .msg .meta {
+        font-size: 0.7rem;
+        opacity: 0.75;
+        margin-bottom: 0.12rem;
+        display: flex;
+        gap: 0.4rem;
+      }
+      .msg.mine .meta { justify-content: flex-end; }
+      .sys {
+        align-self: center;
+        font-size: 0.75rem;
+        opacity: 0.65;
+        font-style: italic;
+      }
+      footer {
+        display: flex;
+        gap: 0.5rem;
+        padding: 0.65rem;
+        border-top: 1px solid var(--border);
+        background: var(--bg-soft);
+      }
+      input, button {
+        font: inherit;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 0.5rem 0.7rem;
+        background: transparent;
+        color: inherit;
+      }
+      input[type="text"] { flex: 1; min-width: 0; }
+      input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+      button {
+        cursor: pointer;
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+        font-weight: 600;
+      }
+      button:disabled { opacity: 0.5; cursor: not-allowed; }
+      button.secondary { background: var(--bg-soft); color: inherit; border-color: var(--border); font-weight: 400; }
+      .overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: Canvas;
+        padding: 1rem;
+        z-index: 1;
+      }
+      .overlay.hidden { display: none; }
+      .join-card {
+        width: 100%;
+        max-width: 340px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 1.25rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        background: Canvas;
+      }
+      .join-card h2 { margin: 0; font-size: 1.1rem; }
+      .join-card p { margin: 0; font-size: 0.82rem; opacity: 0.7; }
+      .app { position: relative; }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <header>
+        <h1>Hall Chat</h1>
+        <span class="who" id="who" hidden></span>
+        <span class="status">
+          <span class="dot" id="dot" aria-hidden="true"></span>
+          <span id="statusText">Desconectado</span>
+          <span id="online"></span>
+        </span>
+        <button id="btnLeave" class="secondary" hidden>Sair</button>
+      </header>
+
+      <div id="messages" aria-live="polite">
+        <div class="empty" id="empty">Entre com um nome para começar a conversar.</div>
+      </div>
+
+      <footer>
+        <input id="text" type="text" placeholder="Digite sua mensagem..." autocomplete="off" maxlength="2000" disabled />
+        <button id="btnSend" disabled>Enviar</button>
+      </footer>
+
+      <div class="overlay" id="overlay">
+        <form class="join-card" id="joinForm">
+          <h2>Entrar no chat</h2>
+          <p>Escolha um nome para aparecer para os outros participantes.</p>
+          <input id="name" type="text" placeholder="Seu nome (ex.: alice)" maxlength="24" autocomplete="nickname" required />
+          <button type="submit">Entrar</button>
+        </form>
+      </div>
+    </div>
+
+    <script>
+      const el = {
+        messages: document.getElementById('messages'),
+        empty: document.getElementById('empty'),
+        overlay: document.getElementById('overlay'),
+        joinForm: document.getElementById('joinForm'),
+        name: document.getElementById('name'),
+        who: document.getElementById('who'),
+        dot: document.getElementById('dot'),
+        statusText: document.getElementById('statusText'),
+        online: document.getElementById('online'),
+        btnLeave: document.getElementById('btnLeave'),
+        text: document.getElementById('text'),
+        btnSend: document.getElementById('btnSend'),
+      };
+
+      const WS_URL =
+        location.protocol === 'http:' || location.protocol === 'https:'
+          ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/ws`
+          : 'wss://hall-socket-server.vercel.app/api/ws';
+
+      let ws = null;
+      let myId = null;
+      let reconnectDelay = 1000;
+      let reconnectTimer = null;
+      let manualClose = false;
+      let joined = false;
+
+      function setStatus(state, text) {
+        el.dot.className = `dot ${state}`;
+        el.statusText.textContent = text;
+        const open = ws && ws.readyState === WebSocket.OPEN;
+        el.text.disabled = !open;
+        el.btnSend.disabled = !open;
+      }
+
+      function scrollToBottom(force = false) {
+        const nearBottom =
+          el.messages.scrollHeight - el.messages.scrollTop - el.messages.clientHeight < 80;
+        if (force || nearBottom) el.messages.scrollTop = el.messages.scrollHeight;
+      }
+
+      function updateEmpty() {
+        const hasContent = el.messages.querySelector('.msg, .sys');
+        el.empty.hidden = hasContent;
+        if (!hasContent && el.empty.parentElement !== el.messages) el.messages.appendChild(el.empty);
+      }
+
+      function formatTime(ts) {
+        return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      }
+
+      function addSystem(text) {
+        const div = document.createElement('div');
+        div.className = 'sys';
+        div.textContent = text;
+        el.empty.hidden = true;
+        el.messages.appendChild(div);
+        scrollToBottom(true);
+      }
+
+      function renderChat(message) {
+        const mine = message.from === myId;
+        const div = document.createElement('div');
+        div.className = `msg ${mine ? 'mine' : 'other'}`;
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        const name = document.createElement('span');
+        name.textContent = mine ? 'Você' : message.from;
+        const time = document.createElement('span');
+        time.textContent = formatTime(message.ts);
+        meta.append(name, time);
+        const body = document.createElement('div');
+        body.textContent = message.text;
+        div.append(meta, body);
+        el.empty.hidden = true;
+        el.messages.appendChild(div);
+        scrollToBottom();
+      }
+
+      function clearMessages() {
+        el.messages.querySelectorAll('.msg, .sys').forEach((node) => node.remove());
+        updateEmpty();
+      }
+
+      function connect() {
+        if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+        manualClose = false;
+        clearTimeout(reconnectTimer);
+        setStatus('connecting', 'Conectando...');
+
+        const url = new URL(WS_URL);
+        url.searchParams.set('clientId', el.who.textContent);
+        const socket = new WebSocket(url);
+        ws = socket;
+
+        socket.addEventListener('open', () => {
+          if (ws !== socket) return;
+          reconnectDelay = 1000;
+          setStatus('on', 'Conectado');
+        });
+
+        socket.addEventListener('message', (event) => {
+          if (ws !== socket) return;
+          let data;
+          try {
+            data = JSON.parse(event.data);
+          } catch {
+            return;
+          }
+          switch (data.type) {
+            case 'welcome':
+              myId = data.clientId;
+              el.who.textContent = myId;
+              break;
+            case 'history':
+              clearMessages();
+              if (data.messages.length > 0) {
+                data.messages.forEach(renderChat);
+                scrollToBottom(true);
+              }
+              break;
+            case 'chat':
+              renderChat(data);
+              break;
+            case 'presence':
+              el.online.textContent = `· ${data.clients} online`;
+              break;
+            case 'error':
+              addSystem(`Erro: ${data.message}`);
+              break;
+          }
+        });
+
+        socket.addEventListener('error', () => {
+          if (ws !== socket) return;
+          setStatus('off', 'Erro de conexão');
+        });
+
+        socket.addEventListener('close', () => {
+          if (ws !== socket) return;
+          ws = null;
+          if (manualClose) {
+            setStatus('off', 'Desconectado');
+            return;
+          }
+          const delay = reconnectDelay;
+          setStatus('off', `Reconectando em ${(delay / 1000).toFixed(0)}s...`);
+          reconnectTimer = setTimeout(() => {
+            reconnectDelay = Math.min(reconnectDelay * 2, 30000);
+            connect();
+          }, delay);
+        });
+      }
+
+      function join(name) {
+        joined = true;
+        el.who.textContent = name;
+        el.who.hidden = false;
+        el.btnLeave.hidden = false;
+        el.overlay.classList.add('hidden');
+        localStorage.setItem('hall-chat-name', name);
+        connect();
+      }
+
+      function leave() {
+        manualClose = true;
+        clearTimeout(reconnectTimer);
+        if (ws) {
+          ws.close(1000, 'left');
+          ws = null;
+        }
+        joined = false;
+        myId = null;
+        el.online.textContent = '';
+        el.who.hidden = true;
+        el.btnLeave.hidden = true;
+        el.who.textContent = '';
+        clearMessages();
+        setStatus('off', 'Desconectado');
+        el.overlay.classList.remove('hidden');
+        el.name.focus();
+      }
+
+      el.joinForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const raw = el.name.value.trim().replace(/\s+/g, ' ');
+        const name = raw || `Convidado${Math.floor(100 + Math.random() * 900)}`;
+        join(name.slice(0, 24));
+      });
+
+      el.btnLeave.addEventListener('click', leave);
+
+      function sendMessage() {
+        const text = el.text.value.trim();
+        if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
+        ws.send(JSON.stringify({ type: 'chat', text }));
+        el.text.value = '';
+        el.text.focus();
+      }
+
+      el.btnSend.addEventListener('click', sendMessage);
+      el.text.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') sendMessage();
+      });
+
+      el.name.value = localStorage.getItem('hall-chat-name') || '';
+      el.name.focus();
+      setStatus('off', 'Desconectado');
+    </script>
+  </body>
+</html>
